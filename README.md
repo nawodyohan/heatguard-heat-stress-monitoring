@@ -7,6 +7,8 @@ and supervisors get alerts before a worker is in danger.
 > Final-year research project, B.ET (Hons) in Electro Technology, Faculty of Technology, University of Jaffna.
 > 🚧 Work in progress: code and documents are updated as the project moves forward.
 
+![HeatGuard supervisor dashboard](docs/images/heatguard_dashboard.png)
+
 ---
 
 ## Features
@@ -31,6 +33,16 @@ and supervisors get alerts before a worker is in danger.
 - CSV export: readings, alerts, exposure summary
 - Works on phones (bottom-tab layout) and offline (local fonts and libraries)
 - Optional login
+
+## Screenshots
+
+| Supervisor dashboard | Base station page |
+|---|---|
+| ![Dashboard](docs/images/heatguard_dashboard.png) | ![Base station](docs/images/heatguard_station.png) |
+
+The dashboard shows live worker status (Safe / Caution / Danger / SOS), the environment station (WBGT, air temperature,
+humidity, globe temperature, wind), the site map and the live alert feed. The base station page shows the ESP32
+readings and lets the supervisor set globe temperature and air velocity by hand.
 
 ## How it works
 
