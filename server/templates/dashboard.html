@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>HEATGUARD Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FFD60A'/%3E%3Cpath d='M32 10L50 17V30C50 42 42.5 51 32 54C21.5 51 14 42 14 30V17L32 10Z' fill='none' stroke='%23111' stroke-width='5'/%3E%3C/svg%3E">
+  <link rel="preload" href="{{ url_for('static', filename='vendor/fonts/jakarta-latin-wght.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet-draw/leaflet.draw.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script>
+    // apply saved theme before first paint
+    try { var t = localStorage.getItem('hg-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+    window.HG = { caution: {{ caution }}, danger: {{ danger }}, site: {{ site_name|tojson }} };
+  </script>
+</head>
+<body data-view="workers">
+
+<!-- ============ SIDEBAR (desktop / tablet) ============ -->
+<aside class="sidebar" aria-label="Main menu">
+  <div class="side-brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="24" height="24" fill="none"><path d="M32 7L52 15V29C52 43 43.5 53 32 57C20.5 53 12 43 12 29V15L32 7Z" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M32 20V36" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="45" r="4" fill="currentColor"/></svg>
+    </div>
+    <div class="side-brand-text"><b>HEATGUARD</b><span>Heat stress monitor</span></div>
+  </div>
+
+  <div class="side-site">
+    <span class="side-cap">Site</span>
+    <b>{{ site_name }}</b>
+  </div>
+
+  <nav class="side-nav" aria-label="Sections">
+    <span class="side-cap">Menu</span>
+    <button data-nav="overview" class="active" title="Overview"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg><span>Overview</span></button>
+    <button data-nav="workers" title="Workers"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21a8 8 0 0 1 16 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Workers</span></button>
+    <button data-nav="map" title="Site map"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="9" r="2.5" fill="currentColor"/></svg><span>Site map</span></button>
+    <button data-nav="alerts" title="Live alerts"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2zM10 21h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Live alerts</span><em class="side-count" id="sideAlertCount">0</em></button>
+    <button data-nav="analytics" title="Analytics"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Analytics</span></button>
+    <button data-nav="export" title="Export data"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Export data</span></button>
+    <button data-nav="settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Settings</span></button>
+  </nav>
+
+  <div class="side-help">
+    <div class="help-art" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="44" height="44"><path class="siren-glow" d="M10 22l-6-4M54 22l6-4M32 6V0M14 10l-4-5M50 10l4-5" stroke="#FFD60A" stroke-width="3" stroke-linecap="round"/><path d="M18 48V34a14 14 0 0 1 28 0v14z" fill="#FFD60A"/><path d="M26 34a6 6 0 0 1 6-6" stroke="#111" stroke-width="3" stroke-linecap="round" fill="none"/><rect x="12" y="48" width="40" height="8" rx="3" fill="#fff"/></svg>
+    </div>
+    <b>Emergency?</b>
+    <p>Ring every watch and open WhatsApp to call the whole team.</p>
+    <button class="btn btn-accent" id="sideCallAll">Call all workers</button>
+  </div>
+</aside>
+
+<div class="shell">
+
+<!-- ============ TOP BAR ============ -->
+<header class="topbar">
+  <div class="brand-mini brand-mark" aria-hidden="true">
+    <svg viewBox="0 0 64 64" width="20" height="20" fill="none"><path d="M32 7L52 15V29C52 43 43.5 53 32 57C20.5 53 12 43 12 29V15L32 7Z" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M32 20V36" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="45" r="4" fill="currentColor"/></svg>
+  </div>
+  <div class="page-title">
+    <h1>Dashboard</h1>
+    <p id="greeting">{{ site_name }} · Heat stress monitoring</p>
+  </div>
+
+  <div class="site-status" id="siteStatus" data-level="safe">
+    <span class="dot"></span><span id="siteStatusText">Connecting…</span>
+  </div>
+
+  <div class="top-actions">
+    <div class="clock-pill"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span class="clock" id="clock">--:--:--</span></div>
+    <button class="icon-btn" id="setBtn" title="Settings: alert sounds"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button class="icon-btn" id="soundBtn" title="Sound alerts are off. Click to turn on." aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path id="soundWaves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" opacity=".25"/></svg>
+    </button>
+    <button class="icon-btn" id="themeBtn" title="Switch light / dark">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="currentColor"/></svg>
+    </button>
+    <div class="bell-wrap">
+      <button class="icon-btn bell" id="bellBtn" title="Notifications" aria-expanded="false" aria-haspopup="true">
+        <svg viewBox="0 0 24 24" width="19" height="19"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2zM10 21h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="bell-badge" id="bellBadge" hidden>0</span>
+      </button>
+      <div class="bell-menu" id="bellMenu" hidden>
+        <div class="bell-head"><b>Notifications</b><button class="link-btn" id="bellRead">Mark all read</button></div>
+        <ol class="feed bell-feed" id="bellFeed"><li class="empty">No notifications yet.</li></ol>
+        <button class="bell-all" id="bellAll">View all alerts →</button>
+      </div>
+    </div>
+    {% if login_enabled %}<a class="icon-btn" href="/logout" title="Log out"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a>{% endif %}
+  </div>
+</header>
+
+<!-- ============ ALERT CARD (SOS / heat / zone) ============ -->
+<div class="sos-banner" id="sosBanner" hidden>
+  <div class="sos-stripe" aria-hidden="true"></div>
+  <div class="sos-icon" id="sosIcon">SOS</div>
+  <div class="sos-text"><strong id="sosTitle">Emergency</strong><span id="sosSub"></span></div>
+  <div class="sos-actions">
+    <button class="btn btn-light" id="sosLocate">Locate</button>
+    <button class="btn btn-light" id="sosCall">Call (WhatsApp)</button>
+    <button class="btn btn-ghost-light" id="sosAck">Dismiss</button>
+  </div>
+</div>
+
+<main class="page">
+
+  <!-- ============ OVERVIEW (4.8.3 counts) ============ -->
+  <section class="kpis" id="overview" aria-label="Site summary">
+    <div class="hero reveal" id="hero" data-level="safe" style="--i:0">
+      <div class="hero-text">
+        <span class="hero-cap">Workers online</span>
+        <div class="hero-num"><span id="kOnline">0</span><small id="kTotal">/ 0</small></div>
+        <div class="hero-msg"><i class="hero-led"></i><span id="heroMsg">Connecting…</span></div>
+        <div class="hero-meter">
+          <div class="hm-top"><span>Safe right now</span><b id="hSafePct">--</b></div>
+          <div class="hm-bar"><i id="hSafeBar"></i></div>
+        </div>
+      </div>
+      <svg class="hero-art" viewBox="0 0 240 172" aria-hidden="true">
+        <defs><pattern id="hz" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="10" fill="#FFD60A"/></pattern></defs>
+        <g class="sun">
+          <g class="sun-rays" stroke="#FFD60A" stroke-width="3" stroke-linecap="round"><path d="M200 6v8M200 46v8M176 30h8M216 30h8M183 13l5.6 5.6M211.4 41.4l5.6 5.6M183 47l5.6-5.6M211.4 18.6l5.6-5.6"/></g>
+          <circle class="sun-core" cx="200" cy="30" r="11" fill="#FFD60A"/>
+        </g>
+        <g class="crane" stroke="rgba(255,255,255,.5)" stroke-width="2" fill="none" stroke-linejoin="round">
+          <path d="M34 158V34M48 158V34M34 150l14-14M34 136l14-14M34 122l14-14M34 108l14-14M34 94l14-14M34 80l14-14M34 66l14-14M34 52l14-14"/>
+          <path d="M12 34h158M41 12L12 34M41 12l129 22M34 34l7-22 7 22"/>
+        </g>
+        <rect x="12" y="35" width="16" height="11" rx="2" fill="rgba(255,255,255,.3)"/>
+        <g class="hook">
+          <path d="M132 34V94" stroke="rgba(255,255,255,.65)" stroke-width="1.6"/>
+          <path d="M128 94h8l-4 5z" fill="rgba(255,255,255,.65)"/>
+          <rect x="114" y="99" width="36" height="13" rx="2.5" fill="url(#hz)" stroke="#FFD60A" stroke-width="1.5"/>
+        </g>
+        <g class="waves" stroke="#FFD60A" stroke-width="2.4" fill="none" stroke-linecap="round">
+          <path d="M74 152c-5-7 5-12 0-19s5-12 0-19"/>
+          <path d="M96 152c-5-7 5-12 0-19s5-12 0-19"/>
+          <path d="M160 152c-5-7 5-12 0-19s5-12 0-19"/>
+        </g>
+        <g class="worker-fig">
+          <path d="M182 157l3-22M194 157l-3-22" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+          <path d="M179 112l-9 17" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+          <rect x="177" y="104" width="22" height="33" rx="8" fill="#FFD60A"/>
+          <path d="M177 123h22" stroke="#111" stroke-width="2.5"/>
+          <g class="arm"><path d="M197 110l10-14" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle class="led" cx="206" cy="99" r="3.4"/></g>
+          <circle cx="188" cy="93" r="8" fill="#fff"/>
+          <path d="M179 91a9 9 0 0 1 18 0z" fill="#FFD60A"/><rect x="176.5" y="90" width="23" height="3.2" rx="1.6" fill="#FFD60A"/>
+        </g>
+        <path d="M8 158h224" stroke="rgba(255,255,255,.35)" stroke-width="2"/>
+        <rect x="8" y="162" width="224" height="6" rx="3" fill="url(#hz)" opacity=".85"/>
+      </svg>
+    </div>
+
+    <div class="kpi kpi-safe reveal" style="--i:1">
+      <div class="kpi-top"><span class="kpi-ico"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6l7-3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span><span class="kpi-label">Safe</span></div>
+      <div class="kpi-value" id="kSafe">0</div>
+      <div class="kpi-foot">HSI below {{ caution|int }}%</div>
+    </div>
+    <div class="kpi kpi-caution reveal" style="--i:2">
+      <div class="kpi-top"><span class="kpi-ico"><svg viewBox="0 0 24 24"><path d="M12 3L2 20h20L12 3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M12 10v4M12 17h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span class="kpi-label">Caution</span></div>
+      <div class="kpi-value" id="kCaution">0</div>
+      <div class="kpi-foot">HSI {{ caution|int }}–{{ danger|int }}%: rest soon</div>
+    </div>
+    <div class="kpi kpi-danger reveal" style="--i:3">
+      <div class="kpi-top"><span class="kpi-ico"><svg viewBox="0 0 24 24"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.3 3 2.5 3-1-3 0-6 0-8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></svg></span><span class="kpi-label">Danger</span></div>
+      <div class="kpi-value" id="kDanger">0</div>
+      <div class="kpi-foot">HSI above {{ danger|int }}%: stop work</div>
+    </div>
+    <div class="kpi kpi-sos reveal" style="--i:4">
+      <div class="kpi-top"><span class="kpi-ico"><svg viewBox="0 0 24 24"><path d="M6 18v-5a6 6 0 0 1 12 0v5M4 18h16v3H4zM12 3v2M4.5 6.5l1.4 1.4M19.5 6.5l-1.4 1.4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="kpi-label">Emergencies</span></div>
+      <div class="kpi-value" id="kSos">0</div>
+      <div class="kpi-foot" id="kGeo">0 outside safe zone</div>
+    </div>
+
+    <button class="kpi kpi-env reveal" id="envCard" style="--i:5" title="Environmental station: click to edit Tg / Va">
+      <div class="env-top"><span class="kpi-label">Environment station</span><span class="badge" id="envBadge">--</span></div>
+      <div class="env-main">
+        <svg class="thermo" viewBox="0 0 32 64" aria-hidden="true"><rect x="10" y="4" width="12" height="42" rx="6" fill="none" stroke="#111" stroke-width="3"/><circle cx="16" cy="50" r="9" fill="#111"/><rect class="mercury" x="14" y="14" width="4" height="34" rx="2" fill="#111"/><path d="M24 14h4M24 22h4M24 30h4" stroke="#111" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <div class="env-wbgt"><span>WBGT estimate</span><b id="eWbgt">--</b></div>
+      </div>
+      <div class="env-grid">
+        <div><span>Air Ta</span><b id="eTa">--</b></div>
+        <div><span>Humidity</span><b id="eRH">--</b></div>
+        <div><span>Globe Tg</span><b id="eTg">--</b></div>
+        <div><span>Wind Va</span><b id="eVa">--</b></div>
+      </div>
+      <span class="env-edit">Tap to set Tg / Va ↗</span>
+    </button>
+  </section>
+
+  <!-- ============ MAIN GRID ============ -->
+  <div class="layout">
+
+    <!-- Workers list -->
+    <section class="panel workers-panel view reveal" data-view-name="workers" id="sec-workers" aria-label="Workers" style="--i:6">
+      <div class="panel-head">
+        <h2>Workers</h2>
+        <span class="count" id="workerCount">0</span>
+      </div>
+      <div class="filters">
+        <div class="search-box"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input type="search" id="search" placeholder="Search name, ID, team…" autocomplete="off"></div>
+        <select id="teamFilter" aria-label="Filter by team"><option value="">All teams</option></select>
+      </div>
+      <div class="level-filter" role="group" aria-label="Filter by status">
+        <button class="chip active" data-level="">All</button>
+        <button class="chip" data-level="danger">Danger</button>
+        <button class="chip" data-level="caution">Caution</button>
+        <button class="chip" data-level="safe">Safe</button>
+        <button class="chip" data-level="offline">Offline</button>
+      </div>
+      <div class="worker-list" id="workerList">
+        <div class="empty">Waiting for watches to connect…</div>
+      </div>
+
+      <!-- Selective broadcast (4.8.4) -->
+      <div class="broadcast">
+        <div class="broadcast-title">Call workers <span class="muted" id="selInfo">· tick workers to select</span></div>
+        <div class="broadcast-row">
+          <button class="btn btn-call" id="callSelected" disabled>Call selected</button>
+          <select id="teamCall" aria-label="Team to call"><option value="">Team…</option></select>
+          <button class="btn btn-outline" id="callTeam" disabled>Call team</button>
+          <button class="btn btn-outline" id="callAll">Call all</button>
+        </div>
+        <div class="hint">The watch rings (purple blink + buzzer) for 20 s and WhatsApp opens for the voice call. Several people → WhatsApp group call.</div>
+      </div>
+    </section>
+
+    <!-- Map -->
+    <section class="panel map-panel view reveal" data-view-name="map" id="sec-map" aria-label="Site map" style="--i:7">
+      <div class="panel-head">
+        <h2>Site map</h2>
+        <div class="map-tools">
+          <button class="chip" id="fitBtn" title="Zoom to all workers">Fit</button>
+          <button class="chip" id="hotBtn" title="Show where Caution / Danger happened today">Hotspots</button>
+          <button class="chip" id="layerBtn" title="Street / satellite">Satellite</button>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-note" id="mapNote">No GPS fix yet. Workers appear here when their GPS locks (works best outdoors).</div>
+        <div class="map-legend">
+          <span><i class="lv lv-safe"></i>Safe</span><span><i class="lv lv-caution"></i>Caution</span>
+          <span><i class="lv lv-danger"></i>Danger</span><span><i class="lv lv-call"></i>Calling</span>
+          <span><i class="lv lv-zone"></i>Out of zone</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alerts feed -->
+    <section class="panel alerts-panel view reveal" data-view-name="alerts" id="sec-alerts" aria-label="Live alerts" style="--i:8">
+      <div class="panel-head">
+        <h2>Live alerts</h2>
+        <span class="count" id="alertCount">0</span>
+      </div>
+      <div class="level-filter" role="group" aria-label="Filter alerts">
+        <button class="chip active" data-kind="">All</button>
+        <button class="chip" data-kind="emergency">SOS</button>
+        <button class="chip" data-kind="level">Heat level</button>
+        <button class="chip" data-kind="geofence">Zone</button>
+        <button class="chip" data-kind="call">Calls</button>
+      </div>
+      <ol class="feed" id="feed"><li class="empty">No alerts yet.</li></ol>
+    </section>
+  </div>
+
+  <!-- ============ ANALYTICS (4.8.3 aggregated history) ============ -->
+  <section class="analytics view" data-view-name="analytics" id="sec-analytics" aria-label="Analytics">
+    <div class="panel chart-card wide">
+      <div class="panel-head">
+        <div><h2>Highest worker HSI</h2><p class="sub">Highest HSI among all workers, over time</p></div>
+        <select id="fleetWindow" aria-label="Time window">
+          <option value="900">Last 15 min</option>
+          <option value="3600" selected>Last 1 hour</option>
+          <option value="14400">Last 4 hours</option>
+          <option value="all">Today</option>
+        </select>
+      </div>
+      <div class="chart-box"><canvas id="fleetChart"></canvas></div>
+    </div>
+    <div class="panel chart-card">
+      <div class="panel-head"><div><h2>Alert minutes by hour</h2><p class="sub">Worker-minutes in Caution / Danger today</p></div></div>
+      <div class="chart-box"><canvas id="hourChart"></canvas></div>
+    </div>
+    <div class="panel chart-card">
+      <div class="panel-head"><div><h2>Exposure today</h2><p class="sub">Time each worker spent in Caution / Danger</p></div></div>
+      <div class="table-wrap">
+        <table class="exposure">
+          <thead><tr><th>Worker</th><th>Caution</th><th>Danger</th><th>Max HSI</th><th>Walked</th></tr></thead>
+          <tbody id="exposureBody"><tr><td colspan="5" class="empty">No data yet today.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXPORT DATA ============ -->
+  <section class="panel export-panel view" data-view-name="export" id="sec-export" aria-label="Export data">
+    <div class="panel-head">
+      <div><h2>Export data</h2><p class="sub">Download the saved readings and alerts as CSV files (open in Excel) for the report</p></div>
+      <div class="export-pick">
+        <label>Day<select id="xDay" aria-label="Day"><option value="">Today</option></select></label>
+        <label>Worker<select id="xWorker" aria-label="Worker"><option value="">All workers</option></select></label>
+      </div>
+    </div>
+    <div class="export-grid">
+      <a class="export-card" id="xReadings" href="#" download>
+        <span class="x-ico"><svg viewBox="0 0 24 24"><path d="M4 19l5-6 4 3 7-9" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <b>HSI readings</b><span>Every reading: time, worker, watch temp, HSI, level, GPS, SOS button.</span>
+        <em class="x-meta" id="xReadingsMeta">--</em><i class="x-go">Download CSV ↓</i>
+      </a>
+      <a class="export-card" id="xEvents" href="#" download>
+        <span class="x-ico"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2zM10 21h4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></span>
+        <b>Alerts log</b><span>SOS presses, heat level changes, safe-zone exits and calls.</span>
+        <em class="x-meta">Alerts for the chosen day</em><i class="x-go">Download CSV ↓</i>
+      </a>
+      <a class="export-card x-dark" id="xExposure" href="#" download>
+        <span class="x-ico"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></span>
+        <b>Exposure summary</b><span>One row per worker: minutes in Safe / Caution / Danger, max and average HSI, distance walked.</span>
+        <em class="x-meta">All workers, chosen day</em><i class="x-go">Download CSV ↓</i>
+      </a>
+      <a class="export-card x-yellow" id="xProfiles" href="/api/export/profiles.csv" download>
+        <span class="x-ico"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21a8 8 0 0 1 16 0" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></span>
+        <b>Worker list</b><span>Profiles: name, ID, team, phone, age, weight, height, sex, activity level.</span>
+        <em class="x-meta" id="xProfilesMeta">--</em><i class="x-go">Download CSV ↓</i>
+      </a>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="panel set-panel view" data-view-name="settings" id="sec-settings" aria-label="Settings">
+    <div class="panel-head"><div><h2>Settings · Alert sounds</h2><p class="sub">Pick a construction-site sound for each alert. Saved on this device (PC / phone separately).</p></div>
+      <div class="set-pick"><label class="set-vol">Repeat <select id="sRepeat"><option value="0">Ring once</option><option value="10">Every 10 s until Dismiss</option><option value="30">Every 30 s until Dismiss</option><option value="60">Every 1 min until Dismiss</option></select></label>
+      <label class="set-vol">Volume <input type="range" id="sVol" min="0.1" max="1" step="0.05"></label></div></div>
+    <div class="set-grid" id="setGrid"></div>
+    <div class="set-foot"><button class="btn" id="sReset">Reset to default</button></div>
+  </section>
+
+  <p class="footnote">
+    HSI = E<sub>req</sub> / E<sub>max</sub> × 100 (Belding–Hatch). Metabolic rate is estimated from each worker's profile (age, weight, height, sex, activity level).
+    WBGT is estimated from Ta, RH and Tg (psychrometric wet bulb) and is used with the
+    workload class for the Table 3 risk check.
+  </p>
+</main>
+</div><!-- /shell -->
+
+<!-- ============ MOBILE TAB BAR ============ -->
+<nav class="tabbar" aria-label="Sections">
+  <button data-go="workers" class="active"><svg viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21a8 8 0 0 1 16 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Workers</button>
+  <button data-go="map"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="12" cy="9" r="2.5" fill="currentColor"/></svg>Map</button>
+  <button data-go="alerts"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2zM10 21h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Alerts<span class="tab-badge" id="tabAlertBadge" hidden></span></button>
+  <button data-go="export"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Export</button>
+  <button data-go="analytics"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>Analytics</button>
+</nav>
+
+<!-- ============ WORKER DRAWER (4.8.2 Worker Profile View) ============ -->
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="Worker details">
+  <div class="drawer-head">
+    <div class="avatar avatar-lg" id="dAvatar"></div>
+    <div class="drawer-title">
+      <h2 id="dName">Worker</h2>
+      <div class="muted" id="dMeta"></div>
+    </div>
+    <button class="icon-btn" id="dClose" title="Close"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  </div>
+
+  <div class="d-status" id="dStatus" data-level="safe">
+    <div class="d-hsi"><span id="dHsi">--</span><small>% HSI</small></div>
+    <div class="d-status-text">
+      <b id="dLevel">--</b>
+      <span id="dAdvice"></span>
+    </div>
+  </div>
+  <div class="hsi-bar"><div class="hsi-fill" id="dBar"></div><i style="left:60%"></i><i style="left:66.6%"></i></div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="live">Live</button>
+    <button class="tab" data-tab="trail">Trail</button>
+    <button class="tab" data-tab="events">Events</button>
+    <button class="tab" data-tab="profile">Profile</button>
+  </div>
+
+  <div class="drawer-body">
+    <!-- Live + history -->
+    <div class="tab-pane" data-pane="live">
+      <div class="facts">
+        <div><span>Skin / watch temp</span><b id="dTemp">--</b></div>
+        <div><span>Workload class</span><b id="dWork">--</b></div>
+        <div><span>WBGT risk (Table 3)</span><b id="dWbgt">--</b></div>
+        <div><span>Last seen</span><b id="dSeen">--</b></div>
+        <div><span>Location</span><b id="dLoc">--</b></div>
+        <div><span>SOS presses today</span><b id="dSos">0</b></div>
+        <div><span>Walked today (GPS)</span><b id="dWalk">--</b></div>
+      </div>
+      <div class="d-actions">
+        <button class="btn btn-call" id="dCall">Call (watch + WhatsApp)</button>
+        <button class="btn btn-outline" id="dLocate">Show on map</button>
+        <a class="btn btn-outline" id="dCsv" href="#">Export CSV</a>
+        <a class="btn btn-outline" id="dPhone" href="#" hidden>Phone</a>
+      </div>
+      <div class="test-row">
+        <span class="muted small">Test watch LED + buzzer:</span>
+        <button class="btn btn-sm btn-outline" data-test="caution">Caution</button>
+        <button class="btn btn-sm btn-outline" data-test="danger">Danger</button>
+        <button class="btn btn-sm btn-outline" data-test="zone">Zone</button>
+        <button class="btn btn-sm btn-outline" data-test="call">Call ring</button>
+        <button class="btn btn-sm btn-ghost" data-test="stop">Stop</button>
+      </div>
+      <div class="sub-head">
+        <h3>HSI history</h3>
+        <select id="dWindow" aria-label="History window">
+          <option value="900">15 min</option>
+          <option value="3600" selected>1 hour</option>
+          <option value="14400">4 hours</option>
+          <option value="all">Today</option>
+        </select>
+      </div>
+      <div class="chart-box small"><canvas id="workerChart"></canvas></div>
+      <div class="time-split" id="dSplit"></div>
+    </div>
+
+    <!-- Movement trail -->
+    <div class="tab-pane" data-pane="trail" hidden>
+      <p class="muted small">Path walked in the selected window, coloured by heat level.</p>
+      <div id="trailMap"></div>
+      <div class="muted small" id="trailInfo"></div>
+    </div>
+
+    <!-- Event log -->
+    <div class="tab-pane" data-pane="events" hidden>
+      <ol class="feed" id="dFeed"></ol>
+    </div>
+
+    <!-- Profile -->
+    <div class="tab-pane" data-pane="profile" hidden>
+      <form id="profileForm" class="form" autocomplete="off">
+        <div class="photo-row">
+          <div class="avatar avatar-xl" id="pAvatar"></div>
+          <div>
+            <label class="btn btn-outline btn-sm">Upload photo<input type="file" id="pFile" accept="image/*" hidden></label>
+            <button type="button" class="btn btn-ghost btn-sm" id="pRemovePic">Remove</button>
+          </div>
+        </div>
+        <div class="grid2">
+          <label>Name<input id="pName" maxlength="60"></label>
+          <label>Worker ID<input id="pId" maxlength="30"></label>
+          <label>Team / zone<input id="pTeam" maxlength="40" list="teamList"></label>
+          <label>Position<input id="pPos" maxlength="40"></label>
+          <label>Phone<input id="pPhone" type="tel" maxlength="20"></label>
+          <label>Sex<select id="pSex"><option>Male</option><option>Female</option></select></label>
+          <label>Age (years)<input id="pAge" type="number" min="15" max="80"></label>
+          <label>Weight (kg)<input id="pWeight" type="number" step="0.1" min="30" max="200"></label>
+          <label>Height (cm)<input id="pHeight" type="number" step="0.1" min="120" max="220"></label>
+          <label>Activity level
+            <select id="pAct">
+              <option value="1.2">Standing (1.2)</option>
+              <option value="1.375">Light work (1.375)</option>
+              <option value="1.55">Moderate work (1.55)</option>
+              <option value="1.9">Heavy work (1.9)</option>
+            </select>
+          </label>
+        </div>
+        <datalist id="teamList"></datalist>
+        <p class="muted small">Age, weight, height, sex and activity level set the metabolic heat (M) used in this worker's HSI.</p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-danger-outline" id="pDelete">Delete profile</button>
+          <button type="submit" class="btn btn-primary">Save profile</button>
+        </div>
+        <div class="form-msg" id="pMsg"></div>
+      </form>
+    </div>
+  </div>
+</aside>
+
+<!-- ============ ENVIRONMENT MODAL ============ -->
+<dialog class="modal" id="envModal">
+  <form method="dialog" class="modal-card" id="envForm">
+    <h2>Environmental station</h2>
+    <p class="muted small" id="envModalState"></p>
+    <div class="grid2">
+      <label>Air temp Ta (°C)<input id="mTa" disabled></label>
+      <label>Humidity RH (%)<input id="mRH" disabled></label>
+      <label>Globe temp Tg (°C)<input id="mTg" type="number" step="0.1" min="0" max="80" required></label>
+      <label>Air velocity Va (m/s)<input id="mVa" type="number" step="0.1" min="0.1" max="20" required></label>
+    </div>
+    <p class="muted small">Ta and RH come from the base-station sensor. Tg and Va are entered here until the globe sensor and anemometer are fitted.</p>
+    <div class="form-actions">
+      <button value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
+      <button value="save" class="btn btn-primary" id="envSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal" id="waModal">
+  <div class="modal-card">
+    <h2 id="waTitle">WhatsApp group call</h2>
+    <p class="muted small" id="waSub"></p>
+    <div id="waGroupBox" class="wa-group">
+      <a class="btn btn-wa" id="waOpenGroup" href="#" target="_blank" rel="noopener">Open WhatsApp group</a>
+      <span class="muted small">then tap the call button: WhatsApp rings everyone in the group.</span>
+    </div>
+    <ol class="wa-steps" id="waSteps">
+      <li>Open WhatsApp → <b>Calls</b> → <b>New call</b> (or <b>Create call link</b>).</li>
+      <li>Pick the people below (up to 31) and tap the call button.</li>
+    </ol>
+    <ul class="wa-people" id="waPeople"></ul>
+    <details class="wa-link">
+      <summary id="waLinkSummary">Save a WhatsApp group link for this team</summary>
+      <p class="muted small">In WhatsApp open the team's group → group name → <b>Invite via link</b> → <b>Copy link</b>, and paste it here. Next time "Call team" opens this group straight away.</p>
+      <div class="wa-link-row"><input id="waLinkInput" placeholder="https://chat.whatsapp.com/..."><button class="btn btn-sm btn-primary" id="waLinkSave">Save</button></div>
+    </details>
+    <div class="form-actions">
+      <button class="btn btn-outline" id="waCopy">Copy numbers</button>
+      <a class="btn btn-wa" id="waOpenApp" href="#">Open WhatsApp</a>
+      <button class="btn btn-ghost" id="waClose">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/leaflet-draw/leaflet.draw.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

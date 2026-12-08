@@ -1,0 +1,33 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEATGUARD sound list</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#fff;padding:24px}
+h1{color:#ffd60a;margin:0 0 4px}p{color:#aaa;margin:0 0 20px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+button{display:flex;gap:14px;align-items:center;text-align:left;padding:16px;border-radius:16px;border:2px solid #333;background:#1c1c1c;color:#fff;font:inherit;cursor:pointer}
+button:hover{border-color:#ffd60a}button.on{background:#ffd60a;color:#111}
+b{font-size:28px;min-width:44px;color:#ffd60a}button.on b{color:#111}
+span{display:block;font-size:13px;opacity:.7}
+</style></head><body>
+<h1>Sound list</h1><p>Click to listen. Tell me the numbers: e.g. "SOS = 4, Danger = 2, Caution = 1, Zone = 9, Bell = 5"</p>
+<div class="g" id="g"></div>
+<script>
+let A;const ac=()=>A||(A=new AudioContext());
+function o(type,f,t,d,v=.3,f2){const a=ac(),x=a.createOscillator(),g=a.createGain();x.type=type;x.frequency.setValueAtTime(f,a.currentTime+t);if(f2)x.frequency.linearRampToValueAtTime(f2,a.currentTime+t+d);g.gain.setValueAtTime(0,a.currentTime+t);g.gain.linearRampToValueAtTime(v,a.currentTime+t+.01);g.gain.setValueAtTime(v,a.currentTime+t+d-.03);g.gain.linearRampToValueAtTime(0,a.currentTime+t+d);x.connect(g).connect(a.destination);x.start(a.currentTime+t);x.stop(a.currentTime+t+d+.02)}
+function noise(t,d,v=.2){const a=ac(),b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=(Math.random()*2-1)*(1-i/c.length);const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();f.type="highpass";f.frequency.value=2500;g.gain.value=v;s.buffer=b;s.connect(f).connect(g).connect(a.destination);s.start(a.currentTime+t)}
+const S=[
+["Reverse beeper","CAT truck / excavator reversing",()=>{for(let i=0;i<4;i++)o("square",1050,i*.9,.45,.18)}],
+["Air horn","Dump truck, 3 blasts",()=>{for(let i=0;i<3;i++){o("sawtooth",233,i*.55,.4,.2);o("sawtooth",294,i*.55,.4,.15)}}],
+["Truck horn","Two-tone honk-honk",()=>{for(let i=0;i<2;i++){o("sawtooth",370,i*.45,.32,.18);o("sawtooth",466,i*.45,.32,.14)}}],
+["Site siren","Rising / falling emergency",()=>{for(let i=0;i<2;i++){o("sawtooth",500,i*1.2,.6,.15,1100);o("sawtooth",1100,i*1.2+.6,.6,.15,500)}}],
+["Crane warning bell","Fast ding-ding-ding",()=>{for(let i=0;i<8;i++){o("sine",1800,i*.16,.15,.25);o("sine",2700,i*.16,.1,.1)}}],
+["Forklift alarm","Sharp chirp-chirp",()=>{for(let i=0;i<6;i++)o("square",2600,i*.22,.09,.12,3200)}],
+["Shift whistle","Long deep steam whistle",()=>{o("triangle",392,0,1.6,.25);o("triangle",523,0,1.6,.15);noise(0,1.6,.05)}],
+["Heavy machine alarm","Low buzzing bzzzt",()=>{for(let i=0;i<3;i++)o("square",150,i*.6,.4,.2)}],
+["Proximity warning","Beeps get faster",()=>{let t=0;[.5,.4,.3,.2,.14,.1,.08,.08].forEach(g=>{o("sine",1400,t,.07,.3);t+=g})}],
+["Hydraulic hiss + beep","Machine warning",()=>{noise(0,.5,.3);o("square",880,.55,.25,.18);o("square",880,.9,.25,.18)}],
+];
+const g=document.getElementById("g");
+S.forEach(([n,d,f],i)=>{const b=document.createElement("button");b.innerHTML=`<b>${i+1}</b><div>${n}<span>${d}</span></div>`;b.onclick=()=>{ac().resume();f();b.classList.add("on");setTimeout(()=>b.classList.remove("on"),1500)};g.appendChild(b)});
+</script></body></html>

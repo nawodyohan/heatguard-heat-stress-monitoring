@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Private / runtime data (never upload)
+server/data/
+server/worker_profiles.json
+server/dashboard_config.json
+*.key
+
+# Firmware build output
+build/
+*.bin
+*.elf
+
+# Office temp files
+~$*
